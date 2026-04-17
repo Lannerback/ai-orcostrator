@@ -1,0 +1,31 @@
+	•	Read a requirements.md file as the source of truth for the project/task.
+	•	Generate a plan before doing any coding or agent execution.
+	•	Present the plan to you for validation before running anything.
+	•	Save the final validated plan into a plans/ folder.
+	•	Decompose the requirements into smaller implementation tasks.
+	•	Assign each task to a specific subagent.
+	•	Keep each subagent focused on a narrow responsibility.
+	•	Keep subagents short-lived so their context does not grow too much.
+	•	Run agents sequentially when tasks depend on each other.
+	•	Originally you wanted one worktree per subagent, but later refined the idea: for tightly coupled sequential tasks, use the same integration codebase/branch instead of separate worktrees.
+	•	Use worktrees only when tasks are truly parallel, independent, risky, or competing implementations.
+	•	Ensure subagents do not directly modify main.
+	•	Use an integration branch for the final implementation.
+	•	Let the first agent create the project scaffold.
+	•	Let the next agent implement the Firestore MCP tools.
+	•	Let another agent review/merge/clean the result and run lint/build/tests.
+	•	Let the final validation agent run the local Firestore emulator and verify the tools work with sample data.
+	•	Run quality checks after each major step.
+	•	Run linting.
+	•	Run tests.
+	•	Run build/type-checking.
+	•	Verify the MCP server starts correctly.
+	•	Verify the implementation is read-only.
+	•	Detect or reject code that performs Firestore writes.
+	•	Check for possible conflicts between tasks/agents before execution.
+	•	Check actual conflicts or incompatible changes after agent execution.
+	•	Merge or continue only after validation passes.
+	•	Produce reports/summaries after each agent step.
+	•	Use the orchestrator as the “boss” and agents as workers.
+	•	Eventually support more internal MCP tools beyond Firestore, such as Firebase Auth, remote logging, Google Cloud services, and repo/project analysis tools.
+	•	Keep the process reproducible, controlled, and reviewable instead of letting one agent run chaotically through the whole task.
