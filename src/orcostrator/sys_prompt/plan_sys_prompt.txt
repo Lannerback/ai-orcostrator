@@ -48,6 +48,7 @@ The plan MUST include the following sections:
    - Which functions, classes, or modules must exist
    - Expected structure and responsibilities of the code
    - Any important implementation rules or constraints
+   - Write the scaffolding in the plan, if it is already  defined by the user
 
 4. File and Architecture Definition (CRITICAL)
    - Explicitly list ALL required files and directories
