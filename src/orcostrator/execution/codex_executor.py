@@ -25,9 +25,9 @@ class CodexRunner(Protocol):
 
 
 def build_instruction_prompt(task: WorkflowTask) -> str:
-    paths = list(task.context.paths)
+    paths = list(task.context.paths) if task.context is not None else []
     parts = [
-        task.prompt.strip(),
+        (task.prompt or "").strip(),
         "",
         "Task context paths (declared, in order):",
     ]

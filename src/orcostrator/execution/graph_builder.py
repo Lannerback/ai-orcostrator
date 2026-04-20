@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -13,11 +14,84 @@ from orcostrator.execution.error_reporter import TaskFailureReportInput, write_t
 from orcostrator.execution.exceptions import PermanentTaskFailure
 from orcostrator.execution.retry import run_with_max_attempts
 from orcostrator.execution.run_state import WorkflowRunState
+from orcostrator.execution.validators.base import ValidationOutcome
 from orcostrator.execution.validators import validate_task_outputs
 from orcostrator.execution.workflow_models import WorkflowTask
 from orcostrator.execution.workflow_validator import topological_task_order
 
 logger = logging.getLogger(__name__)
+
+
+def _run_agent_task(repo: Path, task: WorkflowTask, codex: CodexRunner):
+    return codex.run(repo, task)
+
+
+def _run_shell_task(repo: Path, task: WorkflowTask):
+    command = list(task.command or [])
+    proc = subprocess.run(
+        command,
+        cwd=str(repo),
+        text=True,
+        capture_output=True,
+        check=False,
+    )
+    from orcostrator.execution.codex_executor import CodexExecutionResult
+
+    return CodexExecutionResult(
+        returncode=int(proc.returncode),
+        stdout=proc.stdout or "",
+        stderr=proc.stderr or "",
+    )
+
+
+def _run_file_task(repo: Path, task: WorkflowTask):
+    operation = task.operation
+    targets = list(task.targets or [])
+    created: list[str] = []
+    for rel in targets:
+        candidate = (repo / rel).resolve()
+        try:
+            candidate.relative_to(repo)
+        except ValueError as exc:
+            raise ValueError(f"file_task target escapes repo root: {rel!r}") from exc
+        if operation == "create_directories":
+            candidate.mkdir(parents=True, exist_ok=True)
+            created.append(rel)
+        elif operation == "create_file":
+            candidate.parent.mkdir(parents=True, exist_ok=True)
+            candidate.touch(exist_ok=True)
+            created.append(rel)
+        else:
+            raise ValueError(f"Unsupported file_task operation: {operation!r}")
+    from orcostrator.execution.codex_executor import CodexExecutionResult
+
+    return CodexExecutionResult(
+        returncode=0,
+        stdout=f"file_task {operation} completed for: {', '.join(created)}",
+        stderr="",
+    )
+
+
+def _run_validation_task(task: WorkflowTask):
+    from orcostrator.execution.codex_executor import CodexExecutionResult
+
+    return CodexExecutionResult(
+        returncode=0,
+        stdout=f"validation_task executed for task {task.task_id}",
+        stderr="",
+    )
+
+
+def _dispatch_task_execution(repo: Path, task: WorkflowTask, codex: CodexRunner):
+    if task.type in {"agent_task", "codex_task"}:
+        return _run_agent_task(repo, task, codex)
+    if task.type == "shell_task":
+        return _run_shell_task(repo, task)
+    if task.type == "file_task":
+        return _run_file_task(repo, task)
+    if task.type == "validation_task":
+        return _run_validation_task(task)
+    raise ValueError(f"Unsupported task type: {task.type!r}")
 
 
 def _merge_updates(state: WorkflowRunState, **kwargs: Any) -> dict[str, Any]:
@@ -51,15 +125,25 @@ def _make_task_node(
 
         def attempt_fn(attempt: int) -> tuple[bool, tuple[object, object]]:
             logger.info("Task %s attempt %s/%s", tid, attempt, task.retry.max_attempts)
-            codex_result = codex.run(repo, task)
+            codex_result = _dispatch_task_execution(repo, task, codex)
             logger.info(
-                "Task %s Codex finished (returncode=%s, stdout_bytes=%s, stderr_bytes=%s)",
+                "Task %s execution finished (type=%s, returncode=%s, stdout_bytes=%s, stderr_bytes=%s)",
                 tid,
+                task.type,
                 codex_result.returncode,
                 len(codex_result.stdout.encode("utf-8")),
                 len(codex_result.stderr.encode("utf-8")),
             )
-            validation = validate_task_outputs(repo, task)
+            if task.validation is not None:
+                validation = validate_task_outputs(repo, task)
+            else:
+                ok_without_validator = codex_result.returncode == 0
+                detail = (
+                    "No explicit validator configured; execution return code was 0"
+                    if ok_without_validator
+                    else f"No explicit validator configured; return code was {codex_result.returncode}"
+                )
+                validation = ValidationOutcome(ok=ok_without_validator, detail=detail)
             if validation.ok:
                 logger.info("Task %s validation passed", tid)
             else:

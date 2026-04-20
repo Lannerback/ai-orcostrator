@@ -8,6 +8,8 @@ from orcostrator.workflow.schema import WorkflowTask
 
 
 def validator_for_task(task: WorkflowTask) -> TaskOutputValidator:
+    if task.validation is None:
+        raise ValueError(f"Task {task.task_id!r} has no validation block")
     if task.validation.type == "file_exists":
         return FileExistsValidator(task.validation.paths)
     raise ValueError(f"Unsupported validation type: {task.validation.type!r}")

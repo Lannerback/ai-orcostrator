@@ -26,6 +26,8 @@ class WorkflowGenState(TypedDict, total=False):
     validation_errors: str | None
     parse_ok: bool
     workflow_out_path: str
+    allowed_task_types: list[str]
+    max_attempts: int
 
 
 def _load_plan(state: WorkflowGenState) -> WorkflowGenState:
@@ -40,6 +42,14 @@ def _make_llm_node(client: OllamaClient):
     def llm_generate(state: WorkflowGenState) -> WorkflowGenState:
         count = int(state.get("llm_call_count", 0)) + 1
         user_parts: list[str] = [
+            "Workflow config (source of truth):\n"
+            + json.dumps(
+                {
+                    "allowed_task_types": state.get("allowed_task_types", []),
+                    "max_attempts": state.get("max_attempts", 1),
+                },
+                indent=2,
+            ),
             "Approved plan (Markdown):\n\n" + state["plan_md"],
         ]
         prev = state.get("validation_errors")
@@ -67,6 +77,19 @@ def _validate_and_write(state: WorkflowGenState) -> WorkflowGenState:
             "parse_ok": False,
             "validation_errors": exc.message,
         }
+    allowed = set(state.get("allowed_task_types", []))
+    unsupported = sorted({t.type for t in tasks if t.type not in allowed})
+    if unsupported:
+        return {
+            "parse_ok": False,
+            "validation_errors": (
+                "Workflow contains unsupported task type(s): "
+                f"{unsupported}; allowed types from config: {sorted(allowed)}"
+            ),
+        }
+    max_attempts = int(state.get("max_attempts", 1))
+    for task in tasks:
+        task.retry.max_attempts = min(task.retry.max_attempts, max_attempts)
     payload = [t.model_dump(mode="json") for t in tasks]
     out_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
     return {"parse_ok": True, "validation_errors": None}
@@ -118,6 +141,8 @@ def run_workflow_graph(
         "llm_call_count": 0,
         "validation_errors": None,
         "parse_ok": False,
+        "allowed_task_types": list(config.workflow.allowed_task_types),
+        "max_attempts": int(config.workflow.max_attempts),
     }
     app = _build_workflow_graph(client)
     return app.invoke(initial)

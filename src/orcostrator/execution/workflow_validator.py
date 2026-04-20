@@ -8,11 +8,14 @@ from orcostrator.execution.workflow_models import WorkflowTask
 
 logger = logging.getLogger(__name__)
 
-SUPPORTED_TASK_TYPES = frozenset({"codex_task"})
 SUPPORTED_VALIDATION_TYPES = frozenset({"file_exists"})
 
 
-def validate_workflow_graph(tasks: list[WorkflowTask]) -> None:
+def validate_workflow_graph(
+    tasks: list[WorkflowTask],
+    *,
+    allowed_task_types: set[str],
+) -> None:
     ids = [t.task_id for t in tasks]
     dupes = [tid for tid, c in Counter(ids).items() if c > 1]
     if dupes:
@@ -21,11 +24,11 @@ def validate_workflow_graph(tasks: list[WorkflowTask]) -> None:
     task_ids = frozenset(ids)
 
     for t in tasks:
-        if t.type not in SUPPORTED_TASK_TYPES:
+        if t.type not in allowed_task_types:
             raise WorkflowGraphValidationError(
-                f"Unsupported task type {t.type!r} for task {t.task_id!r}; supported: {sorted(SUPPORTED_TASK_TYPES)}"
+                f"Unsupported task type {t.type!r} for task {t.task_id!r}; supported: {sorted(allowed_task_types)}"
             )
-        if t.validation.type not in SUPPORTED_VALIDATION_TYPES:
+        if t.validation and t.validation.type not in SUPPORTED_VALIDATION_TYPES:
             raise WorkflowGraphValidationError(
                 f"Unsupported validation.type {t.validation.type!r} for task {t.task_id!r}; "
                 f"supported: {sorted(SUPPORTED_VALIDATION_TYPES)}"
@@ -43,7 +46,8 @@ def validate_workflow_graph(tasks: list[WorkflowTask]) -> None:
 
 
 def topological_task_order(tasks: list[WorkflowTask]) -> list[str]:
-    validate_workflow_graph(tasks)
+    # Ordering is independent from config-based task type checks.
+    _assert_acyclic(tasks)
     in_degree: dict[str, int] = {t.task_id: len(t.dependencies) for t in tasks}
     adj: dict[str, list[str]] = {t.task_id: [] for t in tasks}
     for t in tasks:
@@ -66,6 +70,15 @@ def topological_task_order(tasks: list[WorkflowTask]) -> list[str]:
 
 
 def _assert_acyclic(tasks: list[WorkflowTask]) -> None:
+    task_ids = {t.task_id for t in tasks}
+    for t in tasks:
+        for dep in t.dependencies:
+            if dep not in task_ids:
+                raise WorkflowGraphValidationError(
+                    f"Task {t.task_id!r} depends on unknown task_id {dep!r}"
+                )
+            if dep == t.task_id:
+                raise WorkflowGraphValidationError(f"Task {t.task_id!r} must not depend on itself")
     in_degree: dict[str, int] = {t.task_id: len(t.dependencies) for t in tasks}
     adj: dict[str, list[str]] = {t.task_id: [] for t in tasks}
     for t in tasks:

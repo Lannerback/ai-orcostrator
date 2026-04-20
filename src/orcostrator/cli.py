@@ -54,6 +54,20 @@ def plan(
         Path | None,
         typer.Option("--requirements", "-r", help="Path to requirements file (default: from config)"),
     ] = None,
+    granularity: Annotated[
+        str | None,
+        typer.Option(
+            "--granularity",
+            help="Planning task granularity: small, balanced, or large (overrides config for this run).",
+        ),
+    ] = None,
+    refine: Annotated[
+        str | None,
+        typer.Option(
+            "--refine",
+            help="Plan refinement mode: auto, always, or never (overrides config for this run).",
+        ),
+    ] = None,
 ) -> None:
     """Read requirements and write plans/plan.md via the local LLM."""
     cwd = Path.cwd()
@@ -61,7 +75,14 @@ def plan(
     req_path = (cwd / requirements).resolve() if requirements is not None else None
     client = _make_client(config)
     try:
-        run_plan_graph(client, config, cwd, requirements_path=req_path)
+        run_plan_graph(
+            client,
+            config,
+            cwd,
+            requirements_path=req_path,
+            planning_granularity=granularity,
+            planning_refine_mode=refine,
+        )
     except FileNotFoundError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=1) from exc
@@ -128,6 +149,14 @@ def execute_workflow(
             ),
         ),
     ] = [],
+    task_id: Annotated[
+        str | None,
+        typer.Option(
+            "--task-id",
+            "-t",
+            help="Execute only this task_id, ignoring all other workflow tasks and dependencies",
+        ),
+    ] = None,
 ) -> None:
     """Execute a validated workflow.json sequentially via LangGraph (Codex CLI per task)."""
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
@@ -136,7 +165,12 @@ def execute_workflow(
     root = (cwd / repo).resolve() if repo is not None else cwd.resolve()
     codex_exec_extra = codex_arg if codex_arg else None
     try:
-        state = run_workflow_execution(wf, root, codex_exec_extra_args=codex_exec_extra)
+        state = run_workflow_execution(
+            wf,
+            root,
+            task_id=task_id,
+            codex_exec_extra_args=codex_exec_extra,
+        )
     except WorkflowLoadError as exc:
         console.print(f"[red]{exc}[/red]")
         raise typer.Exit(code=1) from exc

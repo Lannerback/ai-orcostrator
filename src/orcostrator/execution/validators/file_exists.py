@@ -11,16 +11,28 @@ class FileExistsValidator(TaskOutputValidator):
 
     def validate(self, repo_root: Path) -> ValidationOutcome:
         root = repo_root.resolve()
-        missing: list[str] = []
+        missing_files: list[str] = []
+        missing_dirs: list[str] = []
         for rel in self._paths:
             candidate = (root / rel).resolve()
             try:
                 candidate.relative_to(root)
             except ValueError:
-                missing.append(rel)
+                if rel.endswith("/"):
+                    missing_dirs.append(rel)
+                else:
+                    missing_files.append(rel)
                 continue
-            if not candidate.is_file():
-                missing.append(rel)
-        if missing:
-            return ValidationOutcome(ok=False, detail=f"Missing files: {', '.join(missing)}")
-        return ValidationOutcome(ok=True, detail="All required files exist")
+            if rel.endswith("/"):
+                if not candidate.is_dir():
+                    missing_dirs.append(rel)
+            elif not candidate.is_file():
+                missing_files.append(rel)
+        if missing_files or missing_dirs:
+            parts: list[str] = []
+            if missing_files:
+                parts.append(f"Missing files: {', '.join(missing_files)}")
+            if missing_dirs:
+                parts.append(f"Missing directories: {', '.join(missing_dirs)}")
+            return ValidationOutcome(ok=False, detail="; ".join(parts))
+        return ValidationOutcome(ok=True, detail="All required files/directories exist")

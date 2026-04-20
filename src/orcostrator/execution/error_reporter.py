@@ -48,9 +48,9 @@ def _render_markdown(payload: TaskFailureReportInput) -> str:
     codex = payload.codex
     val = payload.validation
     retry = t.retry.model_dump(mode="json")
-    validation = t.validation.model_dump(mode="json")
-    outputs = t.outputs.model_dump(mode="json")
-    context = t.context.model_dump(mode="json")
+    validation = t.validation.model_dump(mode="json") if t.validation is not None else None
+    outputs = t.outputs.model_dump(mode="json") if t.outputs is not None else None
+    context = t.context.model_dump(mode="json") if t.context is not None else None
     lines = [
         "# Workflow task failure",
         "",
@@ -61,7 +61,7 @@ def _render_markdown(payload: TaskFailureReportInput) -> str:
         "## Prompt",
         "",
         "```text",
-        t.prompt.strip(),
+        (t.prompt or "").strip(),
         "```",
         "",
         "## Context paths",

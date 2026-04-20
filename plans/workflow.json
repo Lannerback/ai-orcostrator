@@ -1,0 +1,236 @@
+[
+  {
+    "task_id": "init_project",
+    "agent_name": "pandemic",
+    "type": "codex_task",
+    "prompt": "Initialize a Node.js project using Bun and create a package.json file with the following details: name, version, description. Define basic scripts for dev and test.",
+    "context": {
+      "paths": [
+        "."
+      ]
+    },
+    "outputs": {
+      "files": [
+        "package.json"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "package.json"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": []
+  },
+  {
+    "task_id": "install_dependencies",
+    "agent_name": "god_ogre",
+    "type": "codex_task",
+    "prompt": "Install Express and TypeScript as development dependencies using Bun. Also install @types/express, ts-node.",
+    "context": {
+      "paths": [
+        "."
+      ]
+    },
+    "outputs": {
+      "files": [
+        "package.json",
+        "node_modules"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "package.json",
+        "node_modules"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": [
+      "init_project"
+    ]
+  },
+  {
+    "task_id": "create_entry_point",
+    "agent_name": "brain_damage",
+    "type": "codex_task",
+    "prompt": "Create an entry point file src/index.ts. Initialize the Express application instance, import routes from notesRouter, and set up middleware for JSON parsing and routing.",
+    "context": {
+      "paths": [
+        "src"
+      ]
+    },
+    "outputs": {
+      "files": [
+        "src/index.ts"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "src/index.ts"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": [
+      "install_dependencies"
+    ]
+  },
+  {
+    "task_id": "create_notes_service",
+    "agent_name": "rotten_christ",
+    "type": "codex_task",
+    "prompt": "Create a service file src/services/notesService.ts with methods to create, get all notes, retrieve by ID, and delete a note using an in-memory storage mechanism.",
+    "context": {
+      "paths": [
+        "src/services"
+      ]
+    },
+    "outputs": {
+      "files": [
+        "src/services/notesService.ts"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "src/services/notesService.ts"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": [
+      "install_dependencies",
+      "create_entry_point"
+    ]
+  },
+  {
+    "task_id": "define_notes_router",
+    "agent_name": "crucified_mammal",
+    "type": "codex_task",
+    "prompt": "Create a router file src/routes/notes.ts that uses Express to define routes for CRUD operations: POST /api/v1/notes, GET /api/v1/notes, GET /api/v1/notes/:id, DELETE /api/v1/notes/:id.",
+    "context": {
+      "paths": [
+        "src/routes"
+      ]
+    },
+    "outputs": {
+      "files": [
+        "src/routes/notes.ts"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "src/routes/notes.ts"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": [
+      "create_entry_point",
+      "create_notes_service"
+    ]
+  },
+  {
+    "task_id": "define_note_types",
+    "agent_name": "pandemic",
+    "type": "codex_task",
+    "prompt": "Define Note type in src/types.ts with id, title, and content properties.",
+    "context": {
+      "paths": [
+        "src"
+      ]
+    },
+    "outputs": {
+      "files": [
+        "src/types.ts"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "src/types.ts"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": [
+      "define_notes_router"
+    ]
+  },
+  {
+    "task_id": "configure_tsconfig",
+    "agent_name": "god_ogre",
+    "type": "codex_task",
+    "prompt": "Create or update tsconfig.json to enable strict mode and set up appropriate compiler options.",
+    "context": {
+      "paths": [
+        "."
+      ]
+    },
+    "outputs": {
+      "files": [
+        "tsconfig.json"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "tsconfig.json"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": [
+      "define_note_types"
+    ]
+  },
+  {
+    "task_id": "add_tests",
+    "agent_name": "brain_damage",
+    "type": "codex_task",
+    "prompt": "Create a test file src/routes/notes.test.ts using supertest to cover creation and listing of notes.",
+    "context": {
+      "paths": [
+        "src"
+      ]
+    },
+    "outputs": {
+      "files": [
+        "src/routes/notes.test.ts"
+      ]
+    },
+    "validation": {
+      "type": "file_exists",
+      "paths": [
+        "src/routes/notes.test.ts"
+      ]
+    },
+    "retry": {
+      "max_attempts": 2
+    },
+    "may_require_clarification": false,
+    "dependencies": [
+      "configure_tsconfig"
+    ]
+  }
+]

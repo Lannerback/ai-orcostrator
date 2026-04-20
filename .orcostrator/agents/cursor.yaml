@@ -1,3 +1,4 @@
+provider_name: cursor
 command: ["cursor-agent", "-p"]
 models:
   auto: "Autocomposer-2-fast - Composer 2 Fast (default)"

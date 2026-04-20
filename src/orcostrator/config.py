@@ -1,10 +1,30 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import yaml
 from pydantic import BaseModel, Field
+
+
+class PlanningRefineConfig(BaseModel):
+    enabled: bool = Field(default=True)
+    mode: Literal["auto", "always", "never"] = Field(default="auto")
+    max_attempts: int = Field(default=2, ge=1)
+
+
+class PlanningConfig(BaseModel):
+    granularity: Literal["small", "balanced", "large"] = Field(default="balanced")
+    target_task_count: int = Field(default=6, ge=1)
+    max_task_count: int = Field(default=12, ge=1)
+    refine: PlanningRefineConfig = Field(default_factory=PlanningRefineConfig)
+
+
+class WorkflowConfig(BaseModel):
+    allowed_task_types: list[str] = Field(
+        default_factory=lambda: ["agent_task", "shell_task", "file_task", "validation_task"]
+    )
+    max_attempts: int = Field(default=3, ge=1)
 
 
 class OrcostratorConfig(BaseModel):
@@ -12,6 +32,8 @@ class OrcostratorConfig(BaseModel):
     ollama_model: str = Field(default="qwen2.5:14b")
     requirements_path: str = Field(default="requirements.md")
     plans_dir: str = Field(default="plans")
+    planning: PlanningConfig = Field(default_factory=PlanningConfig)
+    workflow: WorkflowConfig = Field(default_factory=WorkflowConfig)
 
     @classmethod
     def load(cls, cwd: Path) -> OrcostratorConfig:
