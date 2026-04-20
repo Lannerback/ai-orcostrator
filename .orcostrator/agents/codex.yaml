@@ -1,0 +1,9 @@
+command: ["codex", "exec", "--auto-edit"]
+models:
+  gpt-5.4: "Latest frontier agentic coding model."
+  gpt-5.2-codex: "Frontier agentic coding model."
+  gpt-5.1-codex-max: "Codex-optimized flagship for deep and fast reasoning."
+  gpt-5.4-mini: "Smaller frontier agentic coding model."
+  gpt-5.3-codex: "Frontier Codex-optimized agentic coding model."
+  gpt-5.2: "Optimized for professional work and long-running agents"
+  gpt-5.1-codex-mini: "Codex 5.1 Mini"
