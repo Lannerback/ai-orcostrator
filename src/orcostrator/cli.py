@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Annotated
 
@@ -7,20 +8,29 @@ import typer
 from rich.console import Console
 
 from orcostrator.config import OrcostratorConfig
+from orcostrator.execution import (
+    CodexInvocationError,
+    PermanentTaskFailure,
+    WorkflowExecutionError,
+    WorkflowLoadError,
+    run_workflow_execution,
+)
 from orcostrator.graphs.plan import run_plan_graph
 from orcostrator.graphs.workflow_gen import run_workflow_graph
 from orcostrator.llm.ollama import OllamaClient, OllamaError
 
 app = typer.Typer(
     help=(
-        "OrcoStrator — plan from requirements and generate workflow JSON (local Ollama). "
+        "OrcoStrator — plan from requirements, generate workflow JSON (local Ollama), "
+        "and execute validated workflows via LangGraph + Codex CLI. "
         "Run from the target project directory (uses ./requirements.md and ./.orcostrator/config.yaml)."
     ),
     rich_markup_mode="rich",
     context_settings={"help_option_names": ["--help", "-h"]},
     epilog=(
         "Commands: [bold]plan[/bold] (requirements → plans/plan.md), "
-        "[bold]generate-workflow[/bold] (plan → plans/workflow.json). "
+        "[bold]generate-workflow[/bold] (plan → plans/workflow.json), "
+        "[bold]execute-workflow[/bold] (workflow.json → LangGraph + Codex). "
         "Use [bold]orcostrator COMMAND --help[/bold] for options."
     ),
 )
@@ -92,6 +102,56 @@ def generate_workflow(
     console.print("[red]Could not produce valid workflow JSON after 3 attempts.[/red]")
     console.print(err)
     raise typer.Exit(code=1)
+
+
+@app.command("execute-workflow")
+def execute_workflow(
+    workflow: Annotated[
+        Path | None,
+        typer.Option(
+            "--workflow",
+            "-w",
+            help="Path to workflow.json (default: plans/workflow.json under the current directory)",
+        ),
+    ] = None,
+    repo: Annotated[
+        Path | None,
+        typer.Option("--repo", "-r", help="Repository root passed to Codex as workspace (default: cwd)"),
+    ] = None,
+    codex_arg: Annotated[
+        list[str],
+        typer.Option(
+            "--codex-arg",
+            help=(
+                "Extra argv token(s) for `codex exec` after `-C <repo>` (repeat flag per token). "
+                "If any are set, they replace the default `--full-auto`."
+            ),
+        ),
+    ] = [],
+) -> None:
+    """Execute a validated workflow.json sequentially via LangGraph (Codex CLI per task)."""
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    cwd = Path.cwd()
+    wf = (cwd / workflow).resolve() if workflow is not None else (cwd / "plans" / "workflow.json").resolve()
+    root = (cwd / repo).resolve() if repo is not None else cwd.resolve()
+    codex_exec_extra = codex_arg if codex_arg else None
+    try:
+        state = run_workflow_execution(wf, root, codex_exec_extra_args=codex_exec_extra)
+    except WorkflowLoadError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    except PermanentTaskFailure as exc:
+        console.print(f"[red]Workflow stopped: {exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    except CodexInvocationError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+    except WorkflowExecutionError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(code=1) from exc
+
+    done = state.get("completed") or []
+    console.print(f"[green]Workflow finished. Completed tasks ({len(done)}):[/green] {', '.join(done)}")
 
 
 def main() -> None:
