@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 from typing import Any, Literal, TypedDict
 
@@ -13,6 +14,7 @@ from orcostrator.sys_prompt import load_sys_prompt
 
 PLAN_SYSTEM_PROMPT = load_sys_prompt("plan_sys_prompt.txt")
 PLAN_REFINE_SYSTEM_PROMPT = load_sys_prompt("plan_refine_sys_prompt.txt")
+logger = logging.getLogger(__name__)
 
 
 class PlanState(TypedDict, total=False):
@@ -38,14 +40,17 @@ class PlanState(TypedDict, total=False):
 
 def _load_requirements(state: PlanState) -> PlanState:
     path = Path(state["requirements_path"])
+    logger.info("Planning: loading requirements from %s", path)
     if not path.is_file():
         raise FileNotFoundError(f"Requirements file not found: {path}")
     text = path.read_text(encoding="utf-8")
+    logger.info("Planning: requirements loaded (%s chars)", len(text))
     return {"requirements_text": text}
 
 
 def _make_llm_node(client: OllamaClient):
     def llm_write_draft_plan(state: PlanState) -> PlanState:
+        logger.info("Planning: requesting draft plan from LLM")
         user = (
             "Workflow config (source of truth):\n"
             f"- allowed_task_types: {state.get('allowed_task_types', [])}\n"
@@ -61,6 +66,7 @@ def _make_llm_node(client: OllamaClient):
             + state["requirements_text"]
         )
         draft = client.chat(PLAN_SYSTEM_PROMPT, user)
+        logger.info("Planning: draft plan generated (%s chars)", len(draft))
         return {"draft_plan_md": draft}
 
     return llm_write_draft_plan
@@ -72,6 +78,7 @@ def _make_persist_node():
         plans_dir.mkdir(parents=True, exist_ok=True)
         out = plans_dir / "plan.md"
         out.write_text(state["plan_md"], encoding="utf-8")
+        logger.info("Planning: wrote plan to %s", out)
         return {}
 
     return persist_plan
@@ -105,6 +112,11 @@ def _decide_refine(state: PlanState) -> PlanState:
         "consecutive_same_impacts": res.metrics.consecutive_same_impacts,
         "file_references": res.metrics.file_references,
     }
+    logger.info(
+        "Planning: refine analysis complete (reasons=%s, total_tasks=%s)",
+        len(res.reasons),
+        metrics["total_tasks"],
+    )
     return {
         "oversplitting_reasons": res.reasons,
         "oversplitting_metrics": metrics,
@@ -117,6 +129,7 @@ def _decide_refine(state: PlanState) -> PlanState:
 def _make_refine_node(client: OllamaClient):
     def llm_refine_plan(state: PlanState) -> PlanState:
         count = int(state.get("refine_call_count", 0)) + 1
+        logger.info("Planning: requesting refined plan from LLM (attempt %s)", count)
         draft = state.get("draft_plan_md") or ""
         reasons = state.get("oversplitting_reasons") or []
         metrics = state.get("oversplitting_metrics") or {}
@@ -140,6 +153,7 @@ def _make_refine_node(client: OllamaClient):
             user_parts.append("Validation errors to fix in the rewritten plan:\n\n" + prev_err)
         user = "\n\n".join(user_parts)
         refined = client.chat(PLAN_REFINE_SYSTEM_PROMPT, user)
+        logger.info("Planning: refined plan generated (%s chars)", len(refined))
         return {
             "plan_md": refined,
             "refine_call_count": count,
@@ -159,7 +173,9 @@ def _validate_refined_or_fallback(state: PlanState) -> PlanState:
     if os_res.reasons:
         errs.append("Plan quality issue: oversplitting detected (" + "; ".join(os_res.reasons) + ")")
     if not errs:
+        logger.info("Planning: refined plan validation passed")
         return {"refine_validation_errors": None}
+    logger.info("Planning: refined plan validation failed (%s errors)", len(errs))
     return {"refine_validation_errors": "\n".join(f"- {e}" for e in errs)}
 
 
@@ -196,7 +212,10 @@ def _enforce_quality(state: PlanState) -> PlanState:
     # If refinement is disabled entirely, do not mutate the plan; otherwise apply the
     # deterministic merge when oversplitting is detected.
     if enabled and mode != "never" and os_res.reasons:
+        logger.info("Planning: applying deterministic plan quality enforcement")
         plan = enforce_plan_quality(plan)
+    else:
+        logger.info("Planning: deterministic quality enforcement skipped")
     return {"plan_md": plan}
 
 
@@ -255,5 +274,13 @@ def run_plan_graph(
         "planning_refine_mode": str(refine_mode),
         "planning_refine_max_attempts": int(config.planning.refine.max_attempts),
     }
+    logger.info(
+        "Planning: starting graph (granularity=%s, refine_mode=%s, refine_enabled=%s)",
+        initial["planning_granularity"],
+        initial["planning_refine_mode"],
+        initial["planning_refine_enabled"],
+    )
     app = _build_plan_graph(client)
-    return app.invoke(initial)
+    result = app.invoke(initial)
+    logger.info("Planning: graph completed")
+    return result

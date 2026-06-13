@@ -36,11 +36,13 @@ OrcoStrator provides three main commands:
   - Reads project requirements and generates `plans/plan.md` using the configured local Ollama model.
   - Options:
     - `--requirements`, `-r`: custom requirements file path.
+    - `--verbose`, `-v`: show orchestrator progress logs.
 - `orcostrator generate-workflow`
   - Reads the plan and generates a validated `plans/workflow.json`.
   - Retries generation up to 3 times if JSON/schema validation fails.
   - Options:
     - `--plan`, `-p`: custom plan file path.
+    - `--verbose`, `-v`: show orchestrator progress logs.
 - `orcostrator execute-workflow`
   - Executes workflow tasks via the LangGraph execution engine.
   - Agent/Codex tasks run through `codex exec`; shell/file/validation tasks run through their dedicated handlers.
@@ -49,17 +51,21 @@ OrcoStrator provides three main commands:
     - `--repo`, `-r`: repository root used as execution workspace (default current directory).
     - `--codex-arg`: repeatable flag to pass extra args to `codex exec` (replaces default `--full-auto` when provided).
     - `--task-id`, `-t`: execute only one specific task, ignoring all other tasks and dependencies.
+    - `--verbose`, `-v`: show orchestrator progress logs.
 
 Examples:
 
 ```bash
 orcostrator plan
+orcostrator plan --verbose
 orcostrator plan --requirements docs/requirements_v2.md
 
 orcostrator generate-workflow
+orcostrator generate-workflow --verbose
 orcostrator generate-workflow --plan plans/plan.md
 
 orcostrator execute-workflow
+orcostrator execute-workflow --verbose
 orcostrator execute-workflow --workflow plans/workflow.json --repo .
 orcostrator execute-workflow --task-id implement_auth
 orcostrator execute-workflow --codex-arg --dangerously-bypass-approvals-and-sandbox

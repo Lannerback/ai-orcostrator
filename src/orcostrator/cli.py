@@ -48,6 +48,11 @@ def _make_client(config: OrcostratorConfig) -> OllamaClient:
     return OllamaClient(config.ollama_base_url, config.ollama_model)
 
 
+def _configure_logging(verbose: bool) -> None:
+    level = logging.INFO if verbose else logging.WARNING
+    logging.basicConfig(level=level, format="%(levelname)s %(name)s: %(message)s", force=True)
+
+
 @app.command()
 def plan(
     requirements: Annotated[
@@ -68,8 +73,13 @@ def plan(
             help="Plan refinement mode: auto, always, or never (overrides config for this run).",
         ),
     ] = None,
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", "-v", help="Show orchestrator progress logs."),
+    ] = False,
 ) -> None:
     """Read requirements and write plans/plan.md via the local LLM."""
+    _configure_logging(verbose)
     cwd = Path.cwd()
     config = OrcostratorConfig.load(cwd)
     req_path = (cwd / requirements).resolve() if requirements is not None else None
@@ -99,8 +109,13 @@ def generate_workflow(
         Path | None,
         typer.Option("--plan", "-p", help="Path to plan markdown (default: plans/plan.md)"),
     ] = None,
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", "-v", help="Show orchestrator progress logs."),
+    ] = False,
 ) -> None:
     """Generate plans/workflow.json from the reviewed plan (validated JSON, up to 3 LLM attempts)."""
+    _configure_logging(verbose)
     cwd = Path.cwd()
     config = OrcostratorConfig.load(cwd)
     plan_path = (cwd / plan).resolve() if plan is not None else None
@@ -157,9 +172,13 @@ def execute_workflow(
             help="Execute only this task_id, ignoring all other workflow tasks and dependencies",
         ),
     ] = None,
+    verbose: Annotated[
+        bool,
+        typer.Option("--verbose", "-v", help="Show orchestrator progress logs."),
+    ] = False,
 ) -> None:
     """Execute a validated workflow.json sequentially via LangGraph (Codex CLI per task)."""
-    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
+    _configure_logging(verbose)
     cwd = Path.cwd()
     wf = (cwd / workflow).resolve() if workflow is not None else (cwd / "plans" / "workflow.json").resolve()
     root = (cwd / repo).resolve() if repo is not None else cwd.resolve()
