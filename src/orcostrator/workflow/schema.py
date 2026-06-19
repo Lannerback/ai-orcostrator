@@ -41,6 +41,14 @@ class WorkflowTask(BaseModel):
     operation: Literal["create_directories", "create_file"] | None = None
     targets: list[str] | None = None
 
+    # Raised-altitude agent fields: carry intent + curated plan context instead of micro-ops.
+    objective: str | None = None
+    instructions: str | None = None
+    requirement_ids: list[str] = Field(default_factory=list)
+    plan_refs: list[str] = Field(default_factory=list)
+    include_full_plan: bool = False
+    acceptance_criteria: list[str] = Field(default_factory=list)
+
     context: TaskContext | None = None
     outputs: TaskOutputs | None = None
     validation: TaskValidation | None = None
@@ -51,8 +59,8 @@ class WorkflowTask(BaseModel):
     @model_validator(mode="after")
     def _validate_by_type(self) -> WorkflowTask:
         if self.type in {"agent_task", "codex_task"}:
-            if not self.prompt:
-                raise ValueError("agent_task requires 'prompt'")
+            if not (self.prompt or self.instructions):
+                raise ValueError("agent_task requires 'prompt' or 'instructions'")
             if not self.provider:
                 raise ValueError("agent_task requires 'provider'")
             if not self.model:

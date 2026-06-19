@@ -24,18 +24,10 @@ class CodexRunner(Protocol):
     def run(self, repo_root: Path, task: WorkflowTask) -> CodexExecutionResult: ...
 
 
-def build_instruction_prompt(task: WorkflowTask) -> str:
-    paths = list(task.context.paths) if task.context is not None else []
-    parts = [
-        (task.prompt or "").strip(),
-        "",
-        "Task context paths (declared, in order):",
-    ]
-    if not paths:
-        parts.append("(none)")
-    else:
-        parts.extend(f"- {p}" for p in paths)
-    return "\n".join(parts).strip() + "\n"
+def build_instruction_prompt(task: WorkflowTask, plan_text: str | None = None) -> str:
+    from orcostrator.execution.context_builder import build_agent_instruction
+
+    return build_agent_instruction(task, plan_text)
 
 
 class CodexExecutor:
@@ -56,8 +48,10 @@ class CodexExecutor:
             raise CodexInvocationError(
                 f"Codex CLI not found on PATH ({self._codex_bin!r}). Install the Codex CLI and retry."
             )
-        instruction = build_instruction_prompt(task)
+        from orcostrator.execution.context_builder import load_plan_text
+
         repo = repo_root.resolve()
+        instruction = build_instruction_prompt(task, load_plan_text(repo))
         cmd = [
             self._codex_bin,
             "exec",

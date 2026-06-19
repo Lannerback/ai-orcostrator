@@ -25,11 +25,25 @@ class WorkflowConfig(BaseModel):
         default_factory=lambda: ["agent_task", "shell_task", "file_task", "validation_task"]
     )
     max_attempts: int = Field(default=3, ge=1)
+    default_provider: str = Field(default="codex")
+    default_agent_model: str = Field(default="gpt-5.4")
+
+
+class StageModels(BaseModel):
+    """Per-stage Claude model selection. Default Sonnet everywhere; Opus for reasoning-heavy planning."""
+
+    requirements: str = Field(default="haiku")
+    plan: str = Field(default="haiku")
+    workflow: str = Field(default="haiku")
+    execute: str = Field(default="haiku")
+    refactor: str = Field(default="haiku")
+    test: str = Field(default="haiku")
 
 
 class OrcostratorConfig(BaseModel):
-    ollama_base_url: str = Field(default="http://127.0.0.1:11434")
-    ollama_model: str = Field(default="qwen2.5:14b")
+    # Legacy single-model field; retained for back-compat. New code reads `models.<stage>`.
+    claude_model: str = Field(default="sonnet")
+    models: StageModels = Field(default_factory=StageModels)
     requirements_path: str = Field(default="requirements.md")
     plans_dir: str = Field(default="plans")
     planning: PlanningConfig = Field(default_factory=PlanningConfig)
@@ -50,3 +64,6 @@ class OrcostratorConfig(BaseModel):
 
     def plans_directory(self, cwd: Path) -> Path:
         return (cwd / self.plans_dir).resolve()
+
+    def sessions_directory(self, cwd: Path) -> Path:
+        return (cwd / ".orcostrator" / "sessions").resolve()

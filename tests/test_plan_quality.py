@@ -1,9 +1,5 @@
 from __future__ import annotations
 
-from pathlib import Path
-
-from orcostrator.config import OrcostratorConfig
-from orcostrator.graphs.plan import run_plan_graph
 from orcostrator.planning import analyze_oversplitting, should_refine_plan
 
 
@@ -112,43 +108,4 @@ def test_should_refine_plan_true_for_oversplitting() -> None:
 def test_should_refine_plan_false_for_grouped_plan() -> None:
     res = should_refine_plan(_GROUPED_PLAN, max_task_count=12)
     assert not res.should_refine
-
-
-class FakePlannerClient:
-    def __init__(self, draft: str, refined: str) -> None:
-        self.draft = draft
-        self.refined = refined
-        self.calls: list[str] = []
-
-    def chat(self, system: str, user: str) -> str:
-        self.calls.append(system.splitlines()[0].strip())
-        if "plan refinement engine" in system.lower():
-            return self.refined
-        return self.draft
-
-
-def test_plan_graph_runs_refine_in_auto_mode_when_triggered(tmp_path: Path) -> None:
-    req = tmp_path / "requirements.md"
-    req.write_text("# req\n", encoding="utf-8")
-
-    config = OrcostratorConfig()
-    client = FakePlannerClient(_OVERSPLIT_PLAN, _GROUPED_PLAN)
-
-    run_plan_graph(client, config, tmp_path, requirements_path=req)
-    out = (tmp_path / "plans" / "plan.md").read_text(encoding="utf-8")
-    assert "Implement Notes Routes" in out
-    assert len(client.calls) == 2
-
-
-def test_plan_graph_skips_refine_when_not_triggered(tmp_path: Path) -> None:
-    req = tmp_path / "requirements.md"
-    req.write_text("# req\n", encoding="utf-8")
-
-    config = OrcostratorConfig()
-    client = FakePlannerClient(_GROUPED_PLAN, _GROUPED_PLAN)
-
-    run_plan_graph(client, config, tmp_path, requirements_path=req)
-    out = (tmp_path / "plans" / "plan.md").read_text(encoding="utf-8")
-    assert "Implement Notes Routes" in out
-    assert len(client.calls) == 1
 

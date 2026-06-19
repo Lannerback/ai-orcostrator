@@ -7,12 +7,11 @@
 [project]
 name = "orcostrator"
 version = "0.1.0"
-description = "CLI orchestrator for AI-assisted development workflows (local Ollama, LangGraph)."
+description = "CLI orchestrator for AI-assisted development workflows (Claude Code, LangGraph)."
 readme = "README.md"
 requires-python = ">=3.11"
-keywords = ["cli", "orchestrator", "ollama", "langgraph", "typer"]
+keywords = ["cli", "orchestrator", "claude", "langgraph", "typer"]
 dependencies = [
-    "httpx>=0.28.1",
     "langchain-core>=1.3.0",
     "langgraph>=1.1.7",
     "pydantic>=2.13.2",
